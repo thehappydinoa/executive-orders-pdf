@@ -80,7 +80,7 @@ class PDFUtils:
             writer.add_page(page)
 
         # First compress identical objects, then remove metadata
-        writer.compress_identical_objects(remove_identicals=True, remove_orphans=True)
+        writer.compress_identical_objects()
         writer.metadata = None
 
         return writer

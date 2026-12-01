@@ -89,9 +89,7 @@ def test_clean_pdf_for_deterministic_output():
     assert mock_writer.add_page.call_count == 2
     mock_writer.add_page.assert_any_call(mock_page1)
     mock_writer.add_page.assert_any_call(mock_page2)
-    mock_writer.compress_identical_objects.assert_called_once_with(
-        remove_identicals=True, remove_orphans=True
-    )
+    mock_writer.compress_identical_objects.assert_called_once_with()
     assert mock_writer.metadata is None
 
 
@@ -135,9 +133,7 @@ def test_merge_pdfs():
     # Assertions
     # Should have called clean_pdf_for_deterministic_output for each input file
     assert mock_merger.add_page.call_count == 3
-    mock_merger.compress_identical_objects.assert_called_once_with(
-        remove_identicals=True, remove_orphans=True
-    )
+    mock_merger.compress_identical_objects.assert_called_once_with()
     assert mock_merger.metadata is None
     mock_merger.write.assert_called_once()
     mock_merger.close.assert_called_once()
