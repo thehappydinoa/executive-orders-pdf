@@ -324,7 +324,7 @@ def merge_pdfs(pdf_files: set[Path], output: Path) -> None:
             merger.add_page(page)
 
     # First compress identical objects, then remove metadata in the merged PDF as well
-    merger.compress_identical_objects(remove_identicals=True, remove_orphans=True)
+    merger.compress_identical_objects()
     merger.metadata = None
 
     # Write the merged PDF
