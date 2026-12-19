@@ -4,6 +4,7 @@ import asyncio
 import re
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
 import aiofiles
 import aiohttp
@@ -18,6 +19,25 @@ from executive_orders_pdf.utils import (
     ProgressTracker,
     console,
 )
+
+
+def get_signing_date(first_page_text: str) -> Optional[datetime]:
+    """
+    Get the signing date from the heading of an executive order.
+
+    The heading looks like "Executive Order 14166 of January 20, 2025". Other dates on
+    the page can belong to older documents that the order refers to.
+    """
+    match = re.search(
+        r"Executive\s+Order\s+\d+\s+of\s+([A-Z][a-z]+)\s+(\d{1,2}),\s+(\d{4})",
+        first_page_text,
+    )
+    if not match:
+        return None
+    try:
+        return datetime.strptime(" ".join(match.groups()), "%B %d %Y")
+    except ValueError:
+        return None
 
 
 class PDFDownloader:
@@ -242,8 +262,11 @@ def merge_pdfs(pdf_files: set[Path], output: Path) -> None:
                             continue
 
                 # If we found any dates, use the earliest one as the publication date
-                if all_dates:
+                # unless the heading has the date of the order itself
+                pub_date = get_signing_date(first_page_text)
+                if pub_date is None and all_dates:
                     pub_date = min(all_dates)
+                if pub_date is not None:
                     console.print(
                         f"[blue]Found date {pub_date.strftime('%B %d, %Y')} for {pdf_path.name}[/blue]"
                     )
