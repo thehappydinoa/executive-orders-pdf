@@ -6,7 +6,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from pypdf import PdfReader, PdfWriter
 
-from executive_orders_pdf.core import extract_pdf_links, merge_pdfs
+from executive_orders_pdf.core import (
+    extract_pdf_links,
+    get_signing_date,
+    merge_pdfs,
+)
 from executive_orders_pdf.utils import PDFUtils
 
 
@@ -137,3 +141,46 @@ def test_merge_pdfs():
     assert mock_merger.metadata is None
     mock_merger.write.assert_called_once()
     mock_merger.close.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("filename", "text", "included"),
+    [
+        # Refers to an older document
+        (
+            "2025-06162.pdf",
+            "Executive Order 14258 of April 4, 2025\nthe Act took effect on January 19, 2025",
+            True,
+        ),
+        # Low document number, but not from January 2025
+        ("2026-00554.pdf", "Executive Order 14372 of January 7, 2026\n", True),
+        # Signed before the inauguration
+        ("2025-01758.pdf", "Executive Order 14145 of January 19, 2025\n", False),
+    ],
+)
+def test_merge_pdfs_uses_signing_date(filename, text, included):
+    """Test that the date in the heading decides if an order is merged."""
+    mock_reader = MagicMock()
+    mock_reader.pages = [MagicMock()]
+    mock_reader.pages[0].extract_text.return_value = text
+    mock_merger = MagicMock(spec=PdfWriter)
+    cleaned = MagicMock()
+    cleaned.pages = [MagicMock()]
+
+    with (
+        patch(
+            "executive_orders_pdf.utils.PDFUtils.clean_pdf_for_deterministic_output",
+            return_value=cleaned,
+        ),
+        patch("executive_orders_pdf.core.PdfWriter", return_value=mock_merger),
+        patch("executive_orders_pdf.core.PdfReader", return_value=mock_reader),
+        patch("builtins.open"),
+    ):
+        merge_pdfs({Path(filename)}, Path("merged.pdf"))
+
+    assert mock_merger.add_page.call_count == int(included)
+
+
+def test_get_signing_date_without_heading():
+    """Test that pages without an order heading have no signing date."""
+    assert get_signing_date("Dated: January 21, 2025") is None
